@@ -12,7 +12,7 @@ import { anthropic, buildAnthropicBody, CLAUDE_MODEL_CAPS } from "../providers/a
 import { google, buildGeminiBody } from "../providers/google";
 import { openai, groq } from "../providers/openai-providers";
 import { LLMError, classifyKeyCheckError } from "../providers/types";
-import { PROVIDER_BY_ID } from "../providers";
+import { PROVIDER_BY_ID, estimateCostUsd } from "../providers";
 
 interface Captured {
   url: string;
@@ -344,7 +344,7 @@ describe("Gemini thinking config", () => {
 describe("OpenAI reasoning models", () => {
   it("sets low reasoning effort and leaves room in max_completion_tokens", async () => {
     const calls = stubFetch(() => jsonResponse({ choices: [{ message: { content: "ok" }, finish_reason: "stop" }] }));
-    await openai.call({ ...base, model: "gpt-5.6-terra" });
+    await openai.call({ ...base, model: "gpt-6.1-terra" });
     const b = calls[0].body;
     expect(b.reasoning_effort).toBe("low");
     expect(b.max_tokens).toBeUndefined();
@@ -358,5 +358,22 @@ describe("OpenAI reasoning models", () => {
     const b = calls[0].body;
     expect(b.reasoning_effort).toBeUndefined();
     expect(b.max_tokens).toBe(3000);
+  });
+
+  it("prices GPT-6 cached input separately", () => {
+    expect(estimateCostUsd("openai", "gpt-6.3-astra", {
+      input_tokens: 1_000_000,
+      cache_read_input_tokens: 1_000_000,
+      output_tokens: 1_000_000,
+    })).toBeCloseTo(48.4, 6);
+  });
+
+  it("subtracts OpenAI cached input from prompt tokens in calls and streams", async () => {
+    const usage = { prompt_tokens: 100, prompt_tokens_details: { cached_tokens: 60 }, completion_tokens: 10 };
+    const expected = { input_tokens: 40, cache_read_input_tokens: 60, output_tokens: 10 };
+    stubFetch(() => jsonResponse({ choices: [{ message: { content: "ok" }, finish_reason: "stop" }], usage }));
+    expect((await openai.call({ ...base, model: "gpt-6-luna" })).usage).toEqual(expected);
+    stubFetch(() => sseResponse(`data: ${JSON.stringify({ choices: [{ delta: { content: "ok" }, finish_reason: "stop" }], usage })}\n\n`));
+    expect((await openai.stream({ ...base, model: "gpt-6-luna" }, {})).usage).toEqual(expected);
   });
 });

@@ -100,7 +100,7 @@ export default function AboutPage() {
             <li>○ 11 optimization tools (CTR, Quality Score, Budget Waste, Bid Strategy, Ad Fatigue, more)</li>
             <li>○ Competitor research (Meta Ads Library + Google Transparency + TikTok Top Ads)</li>
             <li>○ Brand Brain — auto-extracted from a website URL via Jina Reader</li>
-            <li>○ 9 AI providers supported (Claude, OpenAI, Gemini, Groq, Cerebras, OpenRouter, Together, DeepSeek, Mistral)</li>
+            <li>○ 9 built-in AI providers plus custom OpenAI-compatible endpoints</li>
             <li>○ Daily / weekly / monthly routines with streak counters</li>
             <li>○ 28 mini-course lessons + concept library + interactive framework trainer</li>
             <li>○ Industry benchmarks, cost-saver references, decision trees</li>

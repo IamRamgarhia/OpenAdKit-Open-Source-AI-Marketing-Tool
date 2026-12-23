@@ -52,18 +52,28 @@ function fail(msg) {
 }
 const sha256 = (buf) => crypto.createHash("sha256").update(buf).digest("hex");
 
-function download(url, redirects = 5) {
+const TRANSIENT_DOWNLOAD_CODES = new Set(["ECONNRESET", "ETIMEDOUT", "ECONNREFUSED", "ENETUNREACH", "EAI_AGAIN"]);
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function downloadOnce(url, redirects = 5) {
   return new Promise((resolve, reject) => {
-    https
-      .get(url, { headers: { "User-Agent": "openadkit-build" } }, (res) => {
+    const req = https
+      .get(url, { headers: { "User-Agent": "openadkit-build" }, timeout: 30_000 }, (res) => {
         if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
           res.resume();
           if (!redirects) return reject(new Error(`too many redirects: ${url}`));
-          return resolve(download(new URL(res.headers.location, url).toString(), redirects - 1));
+          const nextUrl = new URL(res.headers.location, url);
+          if (nextUrl.protocol !== "https:") return reject(new Error(`refusing non-HTTPS redirect: ${nextUrl}`));
+          return resolve(downloadOnce(nextUrl.toString(), redirects - 1));
         }
         if (res.statusCode !== 200) {
           res.resume();
-          return reject(new Error(`HTTP ${res.statusCode} for ${url}`));
+          const error = new Error(`HTTP ${res.statusCode} for ${url}`);
+          error.code = `HTTP_${res.statusCode}`;
+          return reject(error);
         }
         const chunks = [];
         res.on("data", (c) => chunks.push(c));
@@ -71,7 +81,22 @@ function download(url, redirects = 5) {
         res.on("error", reject);
       })
       .on("error", reject);
+    req.on("timeout", () => req.destroy(Object.assign(new Error(`download timeout: ${url}`), { code: "ETIMEDOUT" })));
   });
+}
+
+async function download(url, redirects = 5, retries = 3) {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await downloadOnce(url, redirects);
+    } catch (err) {
+      const retryable = TRANSIENT_DOWNLOAD_CODES.has(err?.code) || /^HTTP_(429|5\d\d)$/.test(err?.code ?? "");
+      if (!retryable || attempt >= retries) throw err;
+      const delay = 250 * 2 ** (attempt - 1) + Math.floor(Math.random() * 250);
+      console.warn(`[build-windows] transient download error (${err.code}); retrying in ${delay}ms`);
+      await sleep(delay);
+    }
+  }
 }
 
 async function cached(name, url) {
@@ -154,6 +179,7 @@ function compileHost() {
 function findIscc() {
   const candidates = [
     process.env.ISCC,
+    path.join(process.env.ProgramFiles || "C:\\Program Files", "Inno Setup 7", "ISCC.exe"),
     path.join(process.env["ProgramFiles(x86)"] || "C:\\Program Files (x86)", "Inno Setup 6", "ISCC.exe"),
     path.join(process.env.ProgramFiles || "C:\\Program Files", "Inno Setup 6", "ISCC.exe"),
     path.join(process.env.LOCALAPPDATA || "", "Programs", "Inno Setup 6", "ISCC.exe"),
@@ -169,7 +195,7 @@ async function main() {
   const version = JSON.parse(fs.readFileSync(path.join(PAYLOAD, "payload.json"), "utf8")).version;
 
   console.log(`[build-windows] OpenAdKit ${version}`);
-  fs.rmSync(OUT, { recursive: true, force: true });
+  fs.rmSync(OUT, { recursive: true, force: true, maxRetries: 5, retryDelay: 250 });
   fs.mkdirSync(OUT, { recursive: true });
   fs.cpSync(PAYLOAD, path.join(OUT, "app"), { recursive: true });
   await stageNode();

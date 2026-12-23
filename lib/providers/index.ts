@@ -1,6 +1,7 @@
 import { anthropic } from "./anthropic";
 import { google } from "./google";
 import { openai, groq, cerebras, openrouter, together, deepseek, mistral } from "./openai-providers";
+import { custom } from "./custom";
 import type { Provider, ProviderId } from "./types";
 
 export const PROVIDERS: Provider[] = [
@@ -16,6 +17,7 @@ export const PROVIDERS: Provider[] = [
   openai,
   deepseek,
   mistral,
+  custom,
 ];
 
 export const PROVIDER_BY_ID: Record<string, Provider> = Object.fromEntries(
@@ -47,12 +49,13 @@ export function estimateCostUsd(
   const m = findModel(providerId, modelId);
   if (!m) return 0;
   const inRate = m.pricing.input_per_million_usd;
+  const cachedInRate = m.pricing.cached_input_per_million_usd ?? inRate * 0.1;
   const outRate = m.pricing.output_per_million_usd;
   // Prompt-caching multipliers: writes cost ~1.25x base input, reads ~0.1x.
   // `input_tokens` already excludes cached tokens, so these are additive —
   // without them a cache-heavy run under-reports spend. (See lib/providers/anthropic.ts.)
   const cacheWrite = (usage.cache_creation_input_tokens ?? 0) * inRate * 1.25;
-  const cacheRead = (usage.cache_read_input_tokens ?? 0) * inRate * 0.1;
+  const cacheRead = (usage.cache_read_input_tokens ?? 0) * cachedInRate;
   return (
     ((usage.input_tokens ?? 0) * inRate +
       (usage.output_tokens ?? 0) * outRate +
@@ -89,5 +92,5 @@ export function tryParseJson<T = unknown>(text: string): T | null {
   }
 }
 
-export type { Provider, ProviderId, ModelDef, LLMCallOptions, LLMResult, LLMUsage, LLMMessage, StreamHandlers } from "./types";
+export type { Provider, ProviderId, ModelDef, LLMCallOptions, LLMResult, LLMUsage, LLMMessage, StreamHandlers, ProviderTestKeyConfig } from "./types";
 export { LLMError } from "./types";

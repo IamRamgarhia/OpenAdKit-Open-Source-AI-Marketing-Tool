@@ -25,6 +25,7 @@ describe("provider catalog integrity", () => {
   for (const p of PROVIDERS) {
     describe(`${p.id}`, () => {
       it("declares at least one model", () => {
+        if (p.id === "custom") return;
         expect(p.models.length).toBeGreaterThan(0);
       });
 
@@ -32,6 +33,7 @@ describe("provider catalog integrity", () => {
         // The single most damaging drift: a default that isn't in models[]
         // makes findModel() return null, so estimateCostUsd() silently
         // returns 0 for every generation on that provider.
+        if (p.id === "custom") return;
         expect(findModel(p.id, p.default_model)).not.toBeNull();
       });
 
@@ -46,6 +48,10 @@ describe("provider catalog integrity", () => {
           expect(Number.isFinite(m.pricing.output_per_million_usd), `${m.id} output price`).toBe(true);
           expect(m.pricing.input_per_million_usd).toBeGreaterThanOrEqual(0);
           expect(m.pricing.output_per_million_usd).toBeGreaterThanOrEqual(0);
+          if (m.pricing.cached_input_per_million_usd !== undefined) {
+            expect(Number.isFinite(m.pricing.cached_input_per_million_usd), `${m.id} cached input price`).toBe(true);
+            expect(m.pricing.cached_input_per_million_usd).toBeGreaterThanOrEqual(0);
+          }
         }
       });
 
@@ -98,6 +104,30 @@ describe("anthropic model ids", () => {
   it("offers the current flagship + balanced models", () => {
     expect(ids).toContain("claude-opus-5");
     expect(ids).toContain("claude-sonnet-5");
+  });
+});
+
+describe("OpenAI GPT-6 catalog", () => {
+  it("matches the Standard USD per-million input, cached input and output rates", () => {
+    const rates = [
+      ["gpt-6.3-astra", "GPT-6.3 Astra", 8, 0.4, 40],
+      ["gpt-6.2-astra", "GPT-6.2 Astra", 8, 0.4, 40],
+      ["gpt-6.2-sol", "GPT-6.2 Sol", 2, 0.1, 10],
+      ["gpt-6.1-sol", "GPT-6.1 Sol", 2, 0.1, 10],
+      ["gpt-6.1-terra", "GPT-6.1 Terra", 1, 0.05, 5],
+      ["gpt-6-astra", "GPT-6 Astra", 10, 1, 50],
+      ["gpt-6-sol", "GPT-6 Sol", 2, 0.2, 10],
+      ["gpt-6-luna", "GPT-6 Luna", 0.1, 0.01, 0.5],
+    ];
+    expect(PROVIDER_BY_ID.openai.models.map((m) => [m.id, m.label,
+      m.pricing.input_per_million_usd, m.pricing.cached_input_per_million_usd,
+      m.pricing.output_per_million_usd])).toEqual(rates);
+    expect(PROVIDER_BY_ID.openai.default_model).toBe("gpt-6.1-terra");
+  });
+
+  it("requires custom providers to supply their own model instead of inventing a catalog", () => {
+    expect(PROVIDER_BY_ID.custom.models).toEqual([]);
+    expect(PROVIDER_BY_ID.custom.default_model).toBe("");
   });
 });
 

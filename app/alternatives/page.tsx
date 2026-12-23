@@ -204,14 +204,14 @@ export default function AlternativesPage() {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="/screenshots/09-settings-providers.png"
-              alt="OpenAdKit settings showing all 9 supported AI providers — Claude, GPT, Gemini, Groq, Cerebras, OpenRouter, Together AI, DeepSeek, Mistral — with BYOK API key fields"
+              alt="OpenAdKit settings showing built-in and custom OpenAI-compatible AI providers with BYOK API key fields"
               loading="lazy"
               width={1600}
               height={1000}
               className="w-full h-auto"
             />
             <figcaption className="text-[11px] font-mono uppercase tracking-ui-wide text-ink-faint px-3 py-2 border-t border-base-700">
-              Settings — 9 AI providers, your keys
+              Settings — built-in and custom AI providers, your keys
             </figcaption>
           </figure>
           <figure className="border border-base-700 bg-base-900/30 overflow-hidden">

@@ -156,6 +156,18 @@ export const PROVIDER_LIMITS: Record<string, ProviderLimits> = {
     free_tier: { rpm: 60, rpd: null, needs_card: true, caveat: "Free signup credit, then pay-as-you-go." },
     docs_url: "https://docs.mistral.ai/deployment/laplateforme/tier/",
   },
+  custom: {
+    providerId: "custom",
+    summary: "Custom OpenAI-compatible endpoint · limits depend on your host.",
+    details: [
+      "OpenAdKit sends requests directly from your browser to the URL you provide.",
+      "Rate limits, pricing and availability come from the custom provider.",
+      "The endpoint must support OpenAI Chat Completions and allow browser CORS.",
+    ],
+    has_free_tier: false,
+    free_tier: { rpm: null, rpd: null, needs_card: false, caveat: "Unknown — controlled by the custom endpoint." },
+    docs_url: "https://platform.openai.com/docs/api-reference/chat",
+  },
 };
 
 export function getProviderLimits(providerId: string | null | undefined): ProviderLimits | null {

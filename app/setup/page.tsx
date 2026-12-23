@@ -8,10 +8,11 @@ import {
   Sparkles, Brain, Activity, Globe, Lock, Zap, Search,
 } from "lucide-react";
 import {
-  setActiveProviderId, setProviderKey, setActiveModelId,
+  setActiveProviderId, setProviderKey, setActiveModelId, setProviderBaseUrl,
   setActiveBrainId, setOnboarded, markTourSeen, addUsage,
 } from "@/lib/settings";
 import { PROVIDERS, type Provider } from "@/lib/providers";
+import { normalizeCustomBaseUrl } from "@/lib/providers/custom";
 import { verifyApiKey, llmCall, estimateCostUsd } from "@/lib/llm";
 import { emptyBrandBrain, type BrandBrain } from "@/lib/brand-brain";
 import { saveBrain } from "@/lib/storage";
@@ -27,6 +28,7 @@ export default function SetupPage() {
   const [tourIdx, setTourIdx] = useState(0);
   const [providerId, setProviderId] = useState<string | null>(null);
   const [model, setModel] = useState<string>("");
+  const [baseUrl, setBaseUrl] = useState<string>("");
   const [apiKey, setApiKey] = useState("");
   const [showKey, setShowKey] = useState(false);
   const [testing, setTesting] = useState(false);
@@ -46,8 +48,19 @@ export default function SetupPage() {
     if (!provider) return;
     setError(null);
     if (!apiKey.trim()) { setError("Paste your API key first."); return; }
+    let normalizedBaseUrl: string | undefined;
+    const selectedModel = model.trim() || provider.default_model;
+    if (provider.id === "custom") {
+      try {
+        normalizedBaseUrl = normalizeCustomBaseUrl(baseUrl);
+      } catch (e: any) {
+        setError(e?.message ?? "Enter a valid custom provider URL.");
+        return;
+      }
+      if (!model.trim()) { setError("Enter a model ID first."); return; }
+    }
     setTesting(true);
-    const res = await verifyApiKey(apiKey, provider.id);
+    const res = await verifyApiKey(apiKey, provider.id, provider.id === "custom" ? { baseUrl: normalizedBaseUrl, model: selectedModel } : undefined);
     setTesting(false);
     // Only an actual auth failure blocks onboarding. A 429 (rate-limited) or a
     // provider outage still means the key is good — stopping there would tell a
@@ -56,7 +69,8 @@ export default function SetupPage() {
     if (!res.ok) setError(res.message); // advisory; we continue
     setActiveProviderId(provider.id);
     setProviderKey(provider.id, apiKey);
-    setActiveModelId(provider.id, model || provider.default_model);
+    if (provider.id === "custom" && normalizedBaseUrl) setProviderBaseUrl(provider.id, normalizedBaseUrl);
+    setActiveModelId(provider.id, selectedModel);
     window.dispatchEvent(new Event("ados:provider-changed"));
     next();
   }
@@ -150,7 +164,7 @@ export default function SetupPage() {
           {step === 1 ? <StepWelcome /> : null}
           {step === 2 ? <StepTour idx={tourIdx} setIdx={setTourIdx} /> : null}
           {step === 3 ? <StepProvider providerId={providerId} setProviderId={setProviderId} model={model} setModel={setModel} /> : null}
-          {step === 4 ? <StepKey provider={provider} apiKey={apiKey} setApiKey={setApiKey} showKey={showKey} setShowKey={setShowKey} /> : null}
+          {step === 4 ? <StepKey provider={provider} apiKey={apiKey} setApiKey={setApiKey} showKey={showKey} setShowKey={setShowKey} model={model} setModel={setModel} baseUrl={baseUrl} setBaseUrl={setBaseUrl} /> : null}
           {step === 5 ? <StepBrand brandUrl={brandUrl} setBrandUrl={setBrandUrl} brandName={brandName} setBrandName={setBrandName} status={brandStatus} busy={brandIngesting} /> : null}
 
           {error ? (
@@ -338,20 +352,55 @@ function ProviderGroup({
 }
 
 function StepKey({
-  provider, apiKey, setApiKey, showKey, setShowKey,
-}: { provider: Provider | undefined; apiKey: string; setApiKey: (s: string) => void; showKey: boolean; setShowKey: (b: boolean) => void }) {
+  provider, apiKey, setApiKey, showKey, setShowKey, model, setModel, baseUrl, setBaseUrl,
+}: { provider: Provider | undefined; apiKey: string; setApiKey: (s: string) => void; showKey: boolean; setShowKey: (b: boolean) => void; model: string; setModel: (s: string) => void; baseUrl: string; setBaseUrl: (s: string) => void }) {
   if (!provider) return <p className="text-sm text-neg">Pick a provider first.</p>;
   return (
     <div>
       <div className="text-[10px] font-mono uppercase tracking-ui-mega text-ink-faint mb-1">step 4 of 5</div>
       <h2 className="font-display italic text-3xl text-ink leading-tight">Paste your {provider.name} key.</h2>
       <p className="text-sm text-ink-muted mt-3 leading-relaxed">
-        Stored in this browser only. Never sent anywhere except {provider.name}'s API. Get a key:{" "}
+        Stored in this browser only. Never sent anywhere except {provider.name}'s API. {provider.id === "custom" ? "API documentation:" : "Get a key:"}{" "}
         <a href={provider.get_key_url} target="_blank" rel="noreferrer" className="text-live hover:underline inline-flex items-center gap-0.5">
           {provider.get_key_url.replace(/^https?:\/\//, "")} <ExternalLink size={9} />
         </a>
       </p>
       <div className="mt-5">
+        {provider.id === "custom" ? (
+          <div className="space-y-3 mb-4">
+            <div>
+              <label htmlFor="setup-custom-url" className="label">provider URL</label>
+              <input
+                id="setup-custom-url"
+                type="url"
+                className="input-base font-mono text-xs"
+                value={baseUrl}
+                onChange={(e) => setBaseUrl(e.target.value)}
+                placeholder="https://api.example.com/v1"
+                autoComplete="url"
+                spellCheck={false}
+              />
+            </div>
+            <div>
+              <label htmlFor="setup-custom-model-key" className="label">model ID</label>
+              <input
+                id="setup-custom-model-key"
+                className="input-base font-mono text-xs"
+                value={model}
+                onChange={(e) => setModel(e.target.value)}
+                placeholder="gpt-4.1-mini"
+                autoComplete="off"
+                spellCheck={false}
+              />
+            </div>
+            <p className="text-[10px] text-ink-subtle leading-relaxed">
+              Browser-direct OpenAI Chat Completions. Provider must allow CORS. Hosted mode needs HTTPS; local HTTP works on local installs.
+            </p>
+            <p className="text-[10px] text-ink-subtle leading-relaxed">
+              Pricing unknown: custom usage is recorded at $0, so the budget limit cannot account for this provider's spending.
+            </p>
+          </div>
+        ) : null}
         <label htmlFor="setup-apikey" className="label flex items-center gap-1.5"><KeyRound size={11} /> api key</label>
         <div className="relative">
           <input

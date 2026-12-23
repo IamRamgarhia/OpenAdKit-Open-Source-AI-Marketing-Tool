@@ -7,7 +7,8 @@ export type ProviderId =
   | "openrouter"
   | "together"
   | "deepseek"
-  | "mistral";
+  | "mistral"
+  | "custom";
 
 export type ProviderCategory = "free" | "freemium" | "paid";
 
@@ -54,6 +55,8 @@ export interface LLMCallOptions {
   maxTokens?: number;
   temperature?: number;
   signal?: AbortSignal;
+  /** Custom OpenAI-compatible base URL. Built-in providers ignore this. */
+  baseUrl?: string;
   /**
    * Ask the provider to cache the system prompt when it supports prefix
    * caching. OpenAdKit sends the same ~1.1k-token framework stack + full brand
@@ -64,6 +67,11 @@ export interface LLMCallOptions {
    * (it's derived from the brand brain, not from per-request content).
    */
   cacheSystem?: boolean;
+}
+
+export interface ProviderTestKeyConfig {
+  baseUrl?: string;
+  model?: string;
 }
 
 export interface LLMResult {
@@ -83,6 +91,7 @@ export interface ModelDef {
   label: string;
   pricing: {
     input_per_million_usd: number;
+    cached_input_per_million_usd?: number;
     output_per_million_usd: number;
   };
   context_k?: number;
@@ -106,7 +115,7 @@ export interface Provider {
    *  (honours LLMCallOptions.cacheSystem). Informational — adapters that don't
    *  support it simply ignore the flag. */
   supports_prompt_caching?: boolean;
-  testKey: (apiKey: string) => Promise<KeyCheckResult>;
+  testKey: (apiKey: string, config?: ProviderTestKeyConfig) => Promise<KeyCheckResult>;
   call: (opts: LLMCallOptions) => Promise<LLMResult>;
   stream: (opts: LLMCallOptions, handlers: StreamHandlers) => Promise<LLMResult>;
 }

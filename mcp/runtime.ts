@@ -48,7 +48,7 @@ export function resolveProvider(env: NodeJS.ProcessEnv = process.env): ResolvedP
   const order = wanted ? KEY_ENV.filter((k) => k.provider === wanted) : KEY_ENV;
   if (wanted && !order.length) {
     throw new Error(
-      `OPENADKIT_PROVIDER="${wanted}" is not a known provider. Use one of: ${Object.keys(PROVIDER_BY_ID).join(", ")}.`,
+      `OPENADKIT_PROVIDER="${wanted}" is not a known provider. Use one of: ${KEY_ENV.map((k) => k.provider).join(", ")}.`,
     );
   }
   for (const k of order) {
@@ -204,6 +204,15 @@ export async function generate(
     if (res.usage) {
       usage.input_tokens += res.usage.input_tokens;
       usage.output_tokens += res.usage.output_tokens;
+      // Keep optional cache counters only when a provider reports them. This
+      // preserves the existing result shape for providers without caching,
+      // while keeping cache-aware cost estimates accurate.
+      if (res.usage.cache_read_input_tokens !== undefined) {
+        usage.cache_read_input_tokens = (usage.cache_read_input_tokens ?? 0) + res.usage.cache_read_input_tokens;
+      }
+      if (res.usage.cache_creation_input_tokens !== undefined) {
+        usage.cache_creation_input_tokens = (usage.cache_creation_input_tokens ?? 0) + res.usage.cache_creation_input_tokens;
+      }
     }
     const check = validateOutput(tool, res.text);
     if (check.ok) {

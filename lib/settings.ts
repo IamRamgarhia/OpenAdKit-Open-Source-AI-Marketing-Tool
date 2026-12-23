@@ -34,6 +34,9 @@ function providerKeyName(providerId: string): string {
 function providerModelName(providerId: string): string {
   return `ados.provider.${providerId}.model`;
 }
+function providerBaseUrlName(providerId: string): string {
+  return `ados.provider.${providerId}.base_url`;
+}
 
 /**
  * Model IDs that were removed from a provider's catalog, mapped to their
@@ -92,9 +95,14 @@ export const RETIRED_MODEL_IDS: Record<string, Record<string, string>> = {
   openai: {
     // Kept serving upstream, but dropped from our catalog, so a saved
     // selection would silently price at $0.
-    "gpt-5": "gpt-5.6-terra",
-    "gpt-5-mini": "gpt-5.6-luna",
-    "gpt-4.1": "gpt-5.6-terra",
+    "gpt-5": "gpt-6.1-terra",
+    "gpt-5-mini": "gpt-6-luna",
+    "gpt-4.1": "gpt-6.1-terra",
+    "gpt-5.6-sol": "gpt-6.2-sol",
+    "gpt-5.6-terra": "gpt-6.1-terra",
+    "gpt-5.6-luna": "gpt-6-luna",
+    "gpt-5.4-mini": "gpt-6-luna",
+    "gpt-4.1-mini": "gpt-6-luna",
   },
 };
 
@@ -209,6 +217,20 @@ export function setActiveModelId(providerId: string, model: string): void {
   safeLocal()?.setItem(providerModelName(providerId), model);
 }
 
+export function getProviderBaseUrl(providerId: string): string {
+  return safeLocal()?.getItem(providerBaseUrlName(providerId))?.trim() ?? "";
+}
+export function setProviderBaseUrl(providerId: string, baseUrl: string): void {
+  const s = safeLocal();
+  if (!s) return;
+  const value = baseUrl.trim();
+  if (value) s.setItem(providerBaseUrlName(providerId), value);
+  else s.removeItem(providerBaseUrlName(providerId));
+}
+export function clearProviderBaseUrl(providerId: string): void {
+  safeLocal()?.removeItem(providerBaseUrlName(providerId));
+}
+
 /**
  * Is at least one key STORED? Deliberately does not require the key vault to
  * be unlocked — a locked vault means "prove who you are", not "you have no
@@ -245,6 +267,8 @@ export function hasAnyKeyConfigured(): boolean {
 function isPlausibleKey(_providerId: string, key: string | null): boolean {
   if (!key) return false;
   const k = key.trim();
+  // Custom hosts define their own opaque key format, including short tokens.
+  if (_providerId === "custom") return Boolean(k) && !/\s/.test(k);
   if (k.length < 16) return false;
   // Real keys are a single opaque token: no whitespace, and enough distinct
   // characters to rule out placeholder junk ("aaaaaaaaaaaaaaaaaa", "your-key-here").

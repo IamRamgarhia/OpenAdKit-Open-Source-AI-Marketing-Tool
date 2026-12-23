@@ -53,7 +53,7 @@ const HOW_TO_SCHEMA = {
     {
       "@type": "HowToStep",
       name: "Pick an AI provider and paste a key",
-      text: "OpenAdKit supports 9 AI providers: free tier on Groq, Gemini, Cerebras, OpenRouter; paid on Anthropic Claude, OpenAI GPT, DeepSeek, Mistral, Together AI. Sign up on the provider's site, copy your API key, paste in the OpenAdKit setup wizard, click Verify, pick a model.",
+      text: "OpenAdKit supports 9 built-in AI providers plus custom OpenAI-compatible endpoints: free tier on Groq, Gemini, Cerebras, OpenRouter; paid on Anthropic Claude, OpenAI GPT, DeepSeek, Mistral, Together AI. For a custom host, enter its HTTPS API base URL, key and model; the endpoint must allow browser CORS.",
       url: "https://openadkit.dicecodes.com/how-to-use#step-2",
     },
     {
