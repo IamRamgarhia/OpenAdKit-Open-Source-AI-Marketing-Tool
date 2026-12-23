@@ -13,7 +13,7 @@ npm install
 npm run dev
 ```
 
-Open <http://localhost:3005>, paste a key for any of the 9 providers (Groq and Gemini have free tiers), and you're in.
+Open <http://localhost:3005>, paste a key for any built-in provider or configure a custom OpenAI-compatible endpoint (Groq and Gemini have free tiers), and you're in.
 
 Node 20.9+ is required (Next.js 16); `.nvmrc` pins 24 (LTS). No Node? Use Docker: `docker build -t openadkit . && docker run -p 3005:3005 openadkit`.
 
@@ -26,7 +26,7 @@ app/                      Next.js App Router pages (generate/, optimize/, resear
 components/               React UI (GeneratorShell, AdMockup, Sidebar, nav-config.ts, …)
 lib/
   ├── llm.ts              Provider-agnostic call/stream + budget hard stop
-  ├── providers/          The 9 AI providers (catalogs, pricing, streaming)
+  ├── providers/          Built-in + custom AI providers (catalogs, pricing, streaming)
   ├── prompts/            One prompt template per tool
   ├── schemas/            Zod output schemas (tolerant of nulls / numeric strings)
   ├── tools/registry.ts   Framework-free tool registry used by the MCP server

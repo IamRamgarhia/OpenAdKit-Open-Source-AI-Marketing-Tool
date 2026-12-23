@@ -9,7 +9,7 @@ import {
   type Provider,
 } from "./providers";
 import { LLMError } from "./providers";
-import { getActiveProviderId, getActiveModelId, getProviderKey } from "./settings";
+import { getActiveProviderId, getActiveModelId, getProviderKey, getProviderBaseUrl } from "./settings";
 
 export { LLMError } from "./providers";
 export type { LLMCallOptions, LLMResult, LLMUsage, LLMMessage, StreamHandlers } from "./providers";
@@ -31,6 +31,7 @@ interface RunOptions {
   providerOverride?: Provider;
   modelOverride?: string;
   apiKeyOverride?: string;
+  baseUrlOverride?: string;
   /**
    * Request system-prompt prefix caching. Defaults to true: OpenAdKit's system
    * prompt is the brand brain + framework stack, which is byte-identical across
@@ -40,13 +41,16 @@ interface RunOptions {
   cacheSystem?: boolean;
 }
 
-function resolve(opts: RunOptions): { provider: Provider; apiKey: string; model: string } {
+function resolve(opts: RunOptions): { provider: Provider; apiKey: string; model: string; baseUrl?: string } {
   const provider = opts.providerOverride ?? getActiveProvider();
   if (!provider) throw new LLMError("No active provider configured. Pick one in /setup or /settings.", undefined, "openadkit");
   const apiKey = opts.apiKeyOverride ?? getProviderKey(provider.id);
   if (!apiKey) throw new LLMError(`No API key for ${provider.name}. Add one in /settings.`, undefined, provider.id);
   const model = opts.modelOverride ?? getActiveModelId(provider.id) ?? provider.default_model;
-  return { provider, apiKey, model };
+  if (!model.trim()) throw new LLMError(`No model configured for ${provider.name}. Add one in /settings.`, undefined, provider.id);
+  const baseUrl = provider.id === "custom" ? opts.baseUrlOverride ?? getProviderBaseUrl(provider.id) : undefined;
+  if (provider.id === "custom" && !baseUrl) throw new LLMError("No base URL configured for Custom OpenAI-compatible provider. Add one in /settings.", undefined, provider.id);
+  return { provider, apiKey, model, baseUrl };
 }
 
 import { recordRequest, recordFailedAttempt } from "./quota-tracker";
@@ -78,7 +82,7 @@ async function guard<T>(providerId: string, fn: () => Promise<T>): Promise<T> {
 }
 
 export async function llmCall(opts: RunOptions): Promise<LLMResult & { providerId: string }> {
-  const { provider, apiKey, model } = resolve(opts);
+  const { provider, apiKey, model, baseUrl } = resolve(opts);
   const res = await guard(provider.id, () =>
     provider.call({
       apiKey,
@@ -87,6 +91,7 @@ export async function llmCall(opts: RunOptions): Promise<LLMResult & { providerI
       messages: opts.messages,
       maxTokens: opts.maxTokens,
       temperature: opts.temperature,
+      baseUrl,
       signal: opts.signal,
       cacheSystem: opts.cacheSystem ?? true,
     })
@@ -95,7 +100,7 @@ export async function llmCall(opts: RunOptions): Promise<LLMResult & { providerI
 }
 
 export async function llmStream(opts: RunOptions, handlers: StreamHandlers): Promise<LLMResult & { providerId: string }> {
-  const { provider, apiKey, model } = resolve(opts);
+  const { provider, apiKey, model, baseUrl } = resolve(opts);
   const res = await guard(provider.id, () =>
     provider.stream(
       {
@@ -105,6 +110,7 @@ export async function llmStream(opts: RunOptions, handlers: StreamHandlers): Pro
         messages: opts.messages,
         maxTokens: opts.maxTokens,
         temperature: opts.temperature,
+        baseUrl,
         signal: opts.signal,
         cacheSystem: opts.cacheSystem ?? true,
       },
@@ -185,7 +191,7 @@ export async function streamClaude(opts: LegacyOpts, handlers: StreamHandlers = 
  * model" — and treating all of those as "invalid key" leads users to delete
  * keys that work.
  */
-export async function verifyApiKey(apiKey: string, providerId?: string): Promise<KeyCheckResult> {
+export async function verifyApiKey(apiKey: string, providerId?: string, config?: { baseUrl?: string; model?: string }): Promise<KeyCheckResult> {
   const provider = providerId ? getProvider(providerId) : getActiveProvider();
   if (!provider) {
     return { ok: false, authenticated: false, message: "No provider selected." };
@@ -193,7 +199,7 @@ export async function verifyApiKey(apiKey: string, providerId?: string): Promise
   if (!apiKey.trim()) {
     return { ok: false, authenticated: false, message: "Paste a key first." };
   }
-  return provider.testKey(apiKey);
+  return provider.testKey(apiKey, config);
 }
 
 /** @deprecated Boolean shim for legacy callers — use verifyApiKey() so the

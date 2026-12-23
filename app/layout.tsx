@@ -171,7 +171,7 @@ const STRUCTURED_DATA = {
     featureList: [
       "18 AI ad copy generators across Google, Meta, TikTok, LinkedIn, YouTube, X",
       "11 ad optimizers — creative score, CTR optimizer, budget waste audit, ad fatigue, quality score",
-      "9 AI providers supported (BYOK): Claude, GPT, Gemini, Groq, Cerebras, OpenRouter, Together, DeepSeek, Mistral",
+      "9 built-in AI providers plus custom OpenAI-compatible endpoints (BYOK)",
       "Multi-client brand brain auto-extracted from any URL",
       "Batch mode for agencies (same asset across many clients)",
       "Browser-only — no backend, no accounts, no telemetry",
@@ -224,7 +224,7 @@ const STRUCTURED_DATA = {
         name: "Which AI providers does OpenAdKit support?",
         acceptedAnswer: {
           "@type": "Answer",
-          text: "9 providers: Anthropic Claude, OpenAI GPT, Google Gemini, Groq, Cerebras, OpenRouter, Together AI, DeepSeek, and Mistral. Free tiers are available on Groq, Gemini, Cerebras, and OpenRouter — you can run the entire tool at $0 cost using only free-tier LLM keys.",
+          text: "OpenAdKit includes 9 built-in providers plus custom OpenAI-compatible Chat Completions endpoints. Free tiers are available on Groq, Gemini, Cerebras, and OpenRouter — you can run the entire tool at $0 cost using only free-tier LLM keys.",
         },
       },
       {

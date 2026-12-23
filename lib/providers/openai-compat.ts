@@ -1,4 +1,4 @@
-import { LLMError, classifyKeyCheckError, readSseJson, refusedError, truncatedError, type KeyCheckResult, type LLMCallOptions, type LLMResult, type LLMUsage, type StreamHandlers } from "./types";
+import { LLMError, classifyKeyCheckError, readSseJson, refusedError, truncatedError, type KeyCheckResult, type LLMCallOptions, type LLMResult, type LLMUsage, type StreamHandlers, type ProviderTestKeyConfig } from "./types";
 
 export interface OpenAICompatConfig {
   baseUrl: string;
@@ -76,9 +76,19 @@ function toMessages(opts: LLMCallOptions) {
   return messages;
 }
 
+function toUsage(usage: any): LLMUsage | null {
+  if (!usage) return null;
+  const cached = usage.prompt_tokens_details?.cached_tokens ?? 0;
+  return {
+    input_tokens: Math.max(0, (usage.prompt_tokens ?? 0) - cached),
+    output_tokens: usage.completion_tokens ?? 0,
+    ...(cached > 0 ? { cache_read_input_tokens: cached } : {}),
+  };
+}
+
 export function makeOpenAICompatCall(cfg: OpenAICompatConfig, providerId: string) {
   return async function call(opts: LLMCallOptions): Promise<LLMResult> {
-    const url = `${cfg.baseUrl}/chat/completions`;
+    const url = `${providerId === "custom" ? opts.baseUrl ?? cfg.baseUrl : cfg.baseUrl}/chat/completions`;
     let body: any = {
       model: opts.model,
       messages: toMessages(opts),
@@ -88,27 +98,27 @@ export function makeOpenAICompatCall(cfg: OpenAICompatConfig, providerId: string
     if (cfg.bodyTransform) body = cfg.bodyTransform(body);
     const res = await fetch(url, {
       method: "POST",
+      ...(providerId === "custom" ? { redirect: "error" as const } : {}),
       headers: headers(opts.apiKey, cfg.extraHeaders),
       body: JSON.stringify(body),
       signal: opts.signal,
     });
     if (!res.ok) throw await readError(res, providerId);
     const json = await res.json();
+    if (providerId === "custom" && (!json?.choices?.[0]?.message ||
+      typeof json.choices[0].message.content !== "string")) {
+      throw new LLMError("Custom endpoint did not return a Chat Completions response. Check the base URL and model.", undefined, providerId);
+    }
     checkFinish(json?.choices?.[0]?.finish_reason, providerId);
     const text = json?.choices?.[0]?.message?.content ?? "";
-    const usage: LLMUsage | null = json?.usage
-      ? {
-          input_tokens: json.usage.prompt_tokens ?? 0,
-          output_tokens: json.usage.completion_tokens ?? 0,
-        }
-      : null;
+    const usage = toUsage(json?.usage);
     return { text, usage, modelId: opts.model };
   };
 }
 
 export function makeOpenAICompatStream(cfg: OpenAICompatConfig, providerId: string) {
   return async function stream(opts: LLMCallOptions, handlers: StreamHandlers): Promise<LLMResult> {
-    const url = `${cfg.baseUrl}/chat/completions`;
+    const url = `${providerId === "custom" ? opts.baseUrl ?? cfg.baseUrl : cfg.baseUrl}/chat/completions`;
     let body: any = {
       model: opts.model,
       messages: toMessages(opts),
@@ -123,6 +133,7 @@ export function makeOpenAICompatStream(cfg: OpenAICompatConfig, providerId: stri
     if (cfg.bodyTransform) body = cfg.bodyTransform(body);
     const res = await fetch(url, {
       method: "POST",
+      ...(providerId === "custom" ? { redirect: "error" as const } : {}),
       headers: headers(opts.apiKey, cfg.extraHeaders),
       body: JSON.stringify(body),
       signal: opts.signal,
@@ -147,11 +158,8 @@ export function makeOpenAICompatStream(cfg: OpenAICompatConfig, providerId: stri
       const fr = evt?.choices?.[0]?.finish_reason;
       if (fr) finishReason = fr;
       if (evt?.usage) {
-        usage = {
-          input_tokens: evt.usage.prompt_tokens ?? 0,
-          output_tokens: evt.usage.completion_tokens ?? 0,
-        };
-        handlers.onUsage?.(usage);
+        usage = toUsage(evt.usage);
+        if (usage) handlers.onUsage?.(usage);
       }
     });
     checkFinish(finishReason, providerId);
@@ -162,17 +170,19 @@ export function makeOpenAICompatStream(cfg: OpenAICompatConfig, providerId: stri
 
 export function makeOpenAICompatTestKey(cfg: OpenAICompatConfig, providerId: string, providerName: string) {
   const call = makeOpenAICompatCall(cfg, providerId);
-  return async function testKey(apiKey: string): Promise<KeyCheckResult> {
+  return async function testKey(apiKey: string, config?: ProviderTestKeyConfig): Promise<KeyCheckResult> {
+    const model = providerId === "custom" ? config?.model ?? cfg.testModel : cfg.testModel;
     try {
       await call({
         apiKey,
-        model: cfg.testModel,
+        model,
         messages: [{ role: "user", content: "ping" }],
         maxTokens: 4,
+        baseUrl: providerId === "custom" ? config?.baseUrl : undefined,
       });
-      return { ok: true, authenticated: true, modelId: cfg.testModel, message: "Verified — key works." };
+      return { ok: true, authenticated: true, modelId: model, message: "Verified — key works." };
     } catch (e) {
-      return classifyKeyCheckError(e, providerName, cfg.testModel);
+      return classifyKeyCheckError(e, providerName, model);
     }
   };
 }

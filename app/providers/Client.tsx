@@ -124,7 +124,7 @@ export default function ProvidersPage() {
       <PageHeader
         scope="providers"
         title="Which AI should I use?"
-        subtitle="Free-tier limits and real per-run costs across all 9 providers — plus what your own history says about each one."
+        subtitle="Free-tier limits and per-run costs across supported providers — plus what your own history says about each one."
       />
 
       <div className="border border-info/40 bg-info/6 px-4 py-3 mb-4 text-[12px] text-ink leading-relaxed">
@@ -186,7 +186,7 @@ export default function ProvidersPage() {
                         Yes{ft?.needs_card === false ? " · no card" : ""}
                       </span>
                     ) : (
-                      <span className="text-ink-faint">Paid only</span>
+                      <span className="text-ink-faint">{p.id === "custom" ? "Unknown" : "Paid only"}</span>
                     )}
                     {ft?.caveat ? (
                       <div className="text-[10px] text-ink-subtle leading-snug mt-0.5 max-w-[260px]">{ft.caveat}</div>
@@ -220,7 +220,7 @@ export default function ProvidersPage() {
                   </td>
                   <td className="px-3 py-2 text-right tabular text-ink-muted">{stats?.runs ?? "—"}</td>
                   <td className="px-3 py-2 text-right tabular text-ink-muted">
-                    {stats ? formatCost(stats.totalCost) : "—"}
+                    {p.id === "custom" ? "Unknown" : stats ? formatCost(stats.totalCost) : "—"}
                   </td>
                   <td className="px-3 py-2 text-right tabular">
                     {stats?.retryRate == null ? (

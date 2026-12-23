@@ -23,12 +23,12 @@ import type { Provider } from "./types";
  *  empty / cut-off reply. Leave room on top of the requested answer size. */
 const OPENAI_REASONING_HEADROOM = 4096;
 
-// gpt-5 / o-series reject `max_tokens` (require `max_completion_tokens`) and reject
+// gpt-6 / gpt-5 / o-series reject `max_tokens` (require `max_completion_tokens`) and reject
 // non-default `temperature` with HTTP 400. They also reason before answering:
-// ask for "low" effort (accepted by every gpt-5.x and o-series model) and leave
+// ask for "low" effort (accepted by GPT-6, GPT-5 and o-series models) and leave
 // headroom so the reasoning can't eat the answer.
 export function openaiBodyTransform(body: any) {
-  if (/^(gpt-5|o\d)/i.test(body.model)) {
+  if (/^(gpt-6|gpt-5|o\d)/i.test(body.model)) {
     if ("max_tokens" in body) {
       body.max_completion_tokens = body.max_tokens + OPENAI_REASONING_HEADROOM;
       delete body.max_tokens;
@@ -41,7 +41,7 @@ export function openaiBodyTransform(body: any) {
 
 const openaiCfg = {
   baseUrl: "https://api.openai.com/v1",
-  testModel: "gpt-5.6-luna",
+  testModel: "gpt-6-luna",
   bodyTransform: openaiBodyTransform,
 };
 const groqCfg = { baseUrl: "https://api.groq.com/openai/v1", testModel: "llama-3.1-8b-instant" };
@@ -65,14 +65,17 @@ export const openai: Provider = {
   category: "paid",
   description: "GPT family. Strongest at structured-output JSON. No free tier — pay-per-use.",
   get_key_url: "https://platform.openai.com/api-keys",
-  default_model: "gpt-5.6-terra",
+  default_model: "gpt-6.1-terra",
   supports_vision: true,
   models: [
-    { id: "gpt-5.6-sol", label: "GPT-5.6 Sol — flagship", pricing: { input_per_million_usd: 5, output_per_million_usd: 30 }, best_for: "Hardest reasoning + JSON correctness", supports_vision: true },
-    { id: "gpt-5.6-terra", label: "GPT-5.6 Terra — balanced (recommended)", pricing: { input_per_million_usd: 2, output_per_million_usd: 12 }, best_for: "Default for ad copy + optimization", supports_vision: true },
-    { id: "gpt-5.6-luna", label: "GPT-5.6 Luna — cheap + fast", pricing: { input_per_million_usd: 0.2, output_per_million_usd: 1.2 }, best_for: "High-volume hashtags / subject lines", supports_vision: true },
-    { id: "gpt-5.4-mini", label: "GPT-5.4 mini", pricing: { input_per_million_usd: 0.75, output_per_million_usd: 4.5 }, supports_vision: true },
-    { id: "gpt-4.1-mini", label: "GPT-4.1 mini (legacy)", pricing: { input_per_million_usd: 0.4, output_per_million_usd: 1.6 }, supports_vision: true },
+    { id: "gpt-6.3-astra", label: "GPT-6.3 Astra", pricing: { input_per_million_usd: 8, cached_input_per_million_usd: 0.4, output_per_million_usd: 40 }, best_for: "Latest flagship reasoning + JSON correctness", supports_vision: true },
+    { id: "gpt-6.2-astra", label: "GPT-6.2 Astra", pricing: { input_per_million_usd: 8, cached_input_per_million_usd: 0.4, output_per_million_usd: 40 }, best_for: "Flagship reasoning + JSON correctness", supports_vision: true },
+    { id: "gpt-6.2-sol", label: "GPT-6.2 Sol", pricing: { input_per_million_usd: 2, cached_input_per_million_usd: 0.1, output_per_million_usd: 10 }, supports_vision: true },
+    { id: "gpt-6.1-sol", label: "GPT-6.1 Sol", pricing: { input_per_million_usd: 2, cached_input_per_million_usd: 0.1, output_per_million_usd: 10 }, supports_vision: true },
+    { id: "gpt-6.1-terra", label: "GPT-6.1 Terra", pricing: { input_per_million_usd: 1, cached_input_per_million_usd: 0.05, output_per_million_usd: 5 }, best_for: "Balanced ad copy + optimization", supports_vision: true },
+    { id: "gpt-6-astra", label: "GPT-6 Astra", pricing: { input_per_million_usd: 10, cached_input_per_million_usd: 1, output_per_million_usd: 50 }, supports_vision: true },
+    { id: "gpt-6-sol", label: "GPT-6 Sol", pricing: { input_per_million_usd: 2, cached_input_per_million_usd: 0.2, output_per_million_usd: 10 }, supports_vision: true },
+    { id: "gpt-6-luna", label: "GPT-6 Luna", pricing: { input_per_million_usd: 0.1, cached_input_per_million_usd: 0.01, output_per_million_usd: 0.5 }, best_for: "High-volume hashtags / subject lines", supports_vision: true },
   ],
   testKey: makeOpenAICompatTestKey(openaiCfg, "openai", "OpenAI"),
   call: makeOpenAICompatCall(openaiCfg, "openai"),

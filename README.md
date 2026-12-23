@@ -182,9 +182,9 @@ Installed copies check GitHub Releases and show a **"OpenAdKit vX is available"*
 
 <img src="public/screenshots/01-setup-wizard.png" alt="OpenAdKit free 5-step setup wizard for the open source AI marketing tool — welcome screen explaining local-first storage, bring your own AI key (BYOK), and zero subscriptions" width="100%" />
 
-### Settings — switch between 9 AI providers (free + paid) in one click
+### Settings — switch between built-in and custom AI providers in one click
 
-<img src="public/screenshots/09-settings-providers.png" alt="OpenAdKit settings page with all 9 supported AI providers — Anthropic Claude, OpenAI GPT, Google Gemini, Groq, Cerebras, OpenRouter, Together AI, DeepSeek, Mistral — each with BYOK API key field, model selector, and usage tracking" width="100%" />
+<img src="public/screenshots/09-settings-providers.png" alt="OpenAdKit settings page with built-in and custom OpenAI-compatible providers — each with BYOK API key field, model selector, and usage tracking" width="100%" />
 
 ### Meta + Facebook + Instagram ad generator
 
@@ -427,7 +427,7 @@ Full setup with copy-paste config for each app, file paths per operating system 
 
 ---
 
-## 9 AI providers supported
+## 9 built-in AI providers + custom OpenAI-compatible endpoints
 
 | Tier | Provider | Free? | Notes |
 |---|---|:-:|---|
@@ -437,11 +437,28 @@ Full setup with copy-paste config for each app, file paths per operating system 
 | **Freemium** | **OpenRouter** | ✅ | Free community models tagged `:free` |
 | **Freemium** | **Together AI** | partial | Some free models · mostly cheap paid |
 | **Paid** | **Anthropic Claude** | ❌ | Sonnet 5.5 (default), Opus 5.5, Haiku 5.5, Fable 5.2 |
-| **Paid** | **OpenAI GPT** | ❌ | Strong structured JSON |
+| **Paid** | **OpenAI GPT** | ❌ | GPT-6 Astra, Sol, Terra and Luna · strong structured JSON |
 | **Paid** | **DeepSeek** | ❌ | Low cost |
 | **Paid** | **Mistral** | ❌ | Multilingual + JSON |
+| **Custom** | **OpenAI-compatible** | depends | Your URL, key and model · Chat Completions |
 
 Pick during onboarding · switch any time in Settings · one app, every API.
+
+For another host, choose **Custom OpenAI-compatible** and enter its API base URL
+(for example, `https://your-provider.example/v1`), API key and exact model ID.
+OpenAdKit appends `/chat/completions`; this option uses Chat Completions, not the
+Responses API. Requests go directly from the browser, so the host must allow CORS.
+This also supports [LiteLLM](https://docs.litellm.ai/docs/proxy/quick_start) when
+its proxy exposes the OpenAI-compatible `/v1/chat/completions` endpoint.
+Use HTTPS; HTTP is accepted only for loopback hosts such as `localhost`.
+Custom model pricing is unknown: token usage is tracked when returned, but costs
+are recorded as $0 and cannot contribute to the spending budget. Keys remain in
+the browser's existing key storage/vault and are excluded from folder sync.
+
+OpenAI's built-in catalog includes GPT-6.3 Astra, GPT-6.2 Astra/Sol, GPT-6.1
+Sol/Terra and GPT-6 Astra/Sol/Luna. The default is GPT-6.1 Terra; key verification
+uses GPT-6 Luna. Cost estimates use Standard USD per-million-token rates, including
+each model's cached-input price when the API reports cached tokens.
 
 ---
 
@@ -475,7 +492,7 @@ Pick during onboarding · switch any time in Settings · one app, every API.
 | Content calendar with AI tool links | ❌ | partial | ❌ | ❌ | ✅ |
 | Mini-courses + framework trainer | ❌ | ❌ | ❌ | ❌ | ✅ (28 lessons) |
 | Works inside Claude / Cursor (MCP) | ❌ | ❌ | ❌ | ❌ | ✅ |
-| 9 AI providers · BYOK · free+paid | 1 | 1 | 1 | 1 | ✅ |
+| 9 built-in providers + custom endpoints · BYOK | 1 | 1 | 1 | 1 | ✅ |
 | Open source · MIT · self-host | ❌ | ❌ | ❌ | ❌ | ✅ |
 | **Monthly cost** | **$49–125** | **$39–299** | **$49–999** | **$119–999** | **$0** |
 

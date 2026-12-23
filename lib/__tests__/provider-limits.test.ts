@@ -43,7 +43,7 @@ describe("provider-limits: free_tier is internally consistent", () => {
     });
 
     it(`${id}: free tier requiring no card is actually free`, () => {
-      if (ft.needs_card === false) {
+      if (id !== "custom" && ft.needs_card === false) {
         expect(lim.has_free_tier, `${id} needs no card but isn't marked as having a free tier`).toBe(true);
       }
     });

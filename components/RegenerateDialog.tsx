@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Loader2, Sparkles, X, StopCircle, Save } from "lucide-react";
 import { PROVIDERS, getProvider } from "@/lib/providers";
 import { llmStream, estimateCostUsd, tryParseJson } from "@/lib/llm";
-import { getProviderKey, getProvidersWithKeys, addUsage, getLanguage, getToneOverride } from "@/lib/settings";
+import { getProviderKey, getProvidersWithKeys, addUsage, getLanguage, getToneOverride, getActiveModelId } from "@/lib/settings";
 import { getBrain, saveAd, type GeneratedAd } from "@/lib/storage";
 import { buildBrandSystemPrompt } from "@/lib/brand-brain";
 import { assertWithinBudget } from "@/lib/budget";
@@ -67,7 +67,10 @@ export function RegenerateDialog({ ad, onClose }: { ad: GeneratedAd; onClose: (s
   const usable = useMemo(() => PROVIDERS.filter((p) => configured.has(p.id)), [configured]);
 
   const [providerId, setProviderId] = useState<string>(() => usable[0]?.id ?? "");
-  const [modelId, setModelId] = useState<string>(() => usable[0]?.default_model ?? "");
+  const [modelId, setModelId] = useState<string>(() => {
+    const p = usable[0];
+    return p?.id === "custom" ? getActiveModelId("custom") ?? "" : p?.default_model ?? "";
+  });
   const [running, setRunning] = useState(false);
   const [output, setOutput] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -81,7 +84,7 @@ export function RegenerateDialog({ ad, onClose }: { ad: GeneratedAd; onClose: (s
   const provider = getProvider(providerId);
   // Keep the model valid for the chosen provider (derived, not synced in an effect).
   const effectiveModel =
-    provider && !provider.models.some((m) => m.id === modelId) ? provider.default_model : modelId;
+    provider && provider.id !== "custom" && !provider.models.some((m) => m.id === modelId) ? provider.default_model : modelId;
   // Token budget: what the original run used (saved on the ad), else that
   // tool's default. A hard-coded 3000 truncated long-output tools.
   const maxTokens = resolveMaxTokens(meta.max_tokens, ad.campaign_type);
@@ -235,7 +238,7 @@ export function RegenerateDialog({ ad, onClose }: { ad: GeneratedAd; onClose: (s
             onChange={(e) => {
               setProviderId(e.target.value);
               const p = getProvider(e.target.value);
-              if (p) setModelId(p.default_model);
+              if (p) setModelId(p.id === "custom" ? getActiveModelId("custom") ?? "" : p.default_model);
             }}
             disabled={running}
           >
@@ -246,17 +249,29 @@ export function RegenerateDialog({ ad, onClose }: { ad: GeneratedAd; onClose: (s
         </div>
         <div className="flex-1 min-w-[180px]">
           <label className="label" htmlFor="regen-model">model</label>
-          <select
-            id="regen-model"
-            className="input-base"
-            value={effectiveModel}
-            onChange={(e) => setModelId(e.target.value)}
-            disabled={running}
-          >
-            {provider?.models.map((m) => (
-              <option key={m.id} value={m.id}>{m.label}</option>
-            ))}
-          </select>
+          {provider?.id === "custom" ? (
+            <input
+              id="regen-model"
+              className="input-base font-mono text-xs"
+              value={effectiveModel}
+              onChange={(e) => setModelId(e.target.value)}
+              disabled={running}
+              placeholder="model ID"
+              autoComplete="off"
+              spellCheck={false}
+            />
+          ) : (
+            <select
+              id="regen-model"
+              className="input-base"
+              value={effectiveModel}
+              onChange={(e) => setModelId(e.target.value)}
+              disabled={running}
+            >
+              {provider?.models.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+            </select>
+          )}
+          {provider?.id === "custom" ? <p className="text-[10px] text-ink-subtle mt-1">Pricing unknown; recorded at $0. Budget limit cannot account for custom spending.</p> : null}
         </div>
         <button onClick={run} disabled={running} className="btn-primary">
           {running ? <Loader2 size={12} className="animate-spin" /> : <Sparkles size={12} />}

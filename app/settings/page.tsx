@@ -8,12 +8,14 @@ import { PageHeader } from "@/components/PageHeader";
 import {
   getActiveProviderId, setActiveProviderId, clearActiveProviderId,
   getProviderKey, setProviderKey, clearProviderKey, hasProviderKey,
+  getProviderBaseUrl, setProviderBaseUrl,
   getActiveModelId, setActiveModelId, getUsage, resetUsage,
   getLanguage, setLanguage, getToneOverride, setToneOverride,
   getCharWarn, setCharWarn, getAutoSave, setAutoSave,
   getJinaKey, setJinaKey,
 } from "@/lib/settings";
 import { PROVIDERS, type Provider } from "@/lib/providers";
+import { normalizeCustomBaseUrl } from "@/lib/providers/custom";
 import { verifyApiKey, type KeyCheckResult } from "@/lib/llm";
 import { exportAll, importAll, wipeAll } from "@/lib/storage";
 import { formatCost, formatTokens } from "@/lib/utils";
@@ -62,12 +64,12 @@ function initialModels(): Record<string, string> {
   for (const p of PROVIDERS) ms[p.id] = getActiveModelId(p.id) ?? p.default_model;
   return ms;
 }
-
 function SettingsInner() {
   const [activeId, setActiveId] = useState<string>(() => getActiveProviderId() ?? "");
   const [keys, setKeys] = useState<Record<string, string>>(initialKeys);
   const [showKey, setShowKey] = useState<Record<string, boolean>>({});
   const [modelsByProvider, setModelsByProvider] = useState<Record<string, string>>(initialModels);
+  const [baseUrl, setBaseUrl] = useState(() => getProviderBaseUrl("custom"));
   const [testing, setTesting] = useState<string | null>(null);
   const [savedFlash, setSavedFlash] = useState<string | null>(null);
   // Per-provider verification result, shown inline on that provider's card and
@@ -169,6 +171,21 @@ function SettingsInner() {
       setVerify((v) => ({ ...v, [p.id]: { ok: false, authenticated: false, message: `Paste a ${p.name} key first.` } }));
       return;
     }
+    let customBaseUrl: string | undefined;
+    let customModel: string | undefined;
+    if (p.id === "custom") {
+      try {
+        customBaseUrl = normalizeCustomBaseUrl(baseUrl);
+      } catch (e: any) {
+        setVerify((v) => ({ ...v, [p.id]: { ok: false, authenticated: false, message: e?.message ?? "Enter a valid custom provider URL." } }));
+        return;
+      }
+      customModel = (modelsByProvider[p.id] ?? "").trim();
+      if (!customModel) {
+        setVerify((v) => ({ ...v, [p.id]: { ok: false, authenticated: false, message: "Enter a model ID first." } }));
+        return;
+      }
+    }
     setVerify((v) => ({ ...v, [p.id]: null }));
     setTesting(p.id);
     // try/finally — without it a network timeout/error would leave `testing`
@@ -176,7 +193,7 @@ function SettingsInner() {
     // (Audit finding #30.)
     let result: KeyCheckResult;
     try {
-      result = await verifyApiKey(k, p.id);
+      result = await verifyApiKey(k, p.id, p.id === "custom" ? { baseUrl: customBaseUrl, model: customModel } : undefined);
     } catch (e: any) {
       result = { ok: false, authenticated: false, message: `Key check failed: ${e?.message ?? "network error"}.` };
     } finally {
@@ -190,8 +207,9 @@ function SettingsInner() {
     if (!result.authenticated) return;
 
     setProviderKey(p.id, k);
+    if (p.id === "custom" && customBaseUrl) setProviderBaseUrl(p.id, customBaseUrl);
     refreshSavedIds();
-    setActiveModelId(p.id, modelsByProvider[p.id] ?? p.default_model);
+    setActiveModelId(p.id, customModel ?? modelsByProvider[p.id] ?? p.default_model);
     // Make this the active provider when nothing else is active. Without it, a
     // user could save + verify their first key here and still hit "No API key"
     // on every generator, because getApiKey() resolves against the ACTIVE
@@ -366,7 +384,7 @@ function SettingsInner() {
                           );
                         })()}
                         <a href={p.get_key_url} target="_blank" rel="noreferrer" className="text-[10px] font-mono uppercase tracking-ui-wide text-info hover:underline inline-flex items-center gap-0.5 mt-1 ml-2">
-                          get key <ExternalLink size={9} />
+                          {p.id === "custom" ? "API documentation" : "get key"} <ExternalLink size={9} />
                         </a>
                       </div>
                     </div>
@@ -376,6 +394,25 @@ function SettingsInner() {
                       </button>
                     ) : null}
                   </div>
+
+                  {p.id === "custom" ? (
+                    <div className="mb-2">
+                      <label htmlFor="custom-base-url" className="label">provider URL</label>
+                      <input
+                        id="custom-base-url"
+                        type="url"
+                        className="input-base font-mono text-xs"
+                        value={baseUrl}
+                        onChange={(e) => setBaseUrl(e.target.value)}
+                        placeholder="https://api.example.com/v1"
+                        autoComplete="url"
+                        spellCheck={false}
+                      />
+                      <p className="text-[10px] text-ink-subtle mt-1 leading-relaxed">
+                        Browser-direct OpenAI Chat Completions. HTTPS required in hosted mode; local HTTP works on local installs. Provider must allow CORS.
+                      </p>
+                    </div>
+                  ) : null}
 
                   <div className="grid md:grid-cols-2 gap-2">
                     <div>
@@ -414,21 +451,38 @@ function SettingsInner() {
                           </span>
                         )}
                       </label>
-                      <select
-                        id={`model-${p.id}`}
-                        value={modelsByProvider[p.id] ?? p.default_model}
-                        onChange={(e) => setModelsByProvider({ ...modelsByProvider, [p.id]: e.target.value })}
-                        className="input-base"
-                      >
-                        {p.models.map((m) => {
-                          const vision = m.supports_vision ?? p.supports_vision;
-                          return (
-                            <option key={m.id} value={m.id}>
-                              {vision ? "👁 " : ""}{m.label}
-                            </option>
-                          );
-                        })}
-                      </select>
+                      {p.id === "custom" ? (
+                        <input
+                          id={`model-${p.id}`}
+                          className="input-base font-mono text-xs"
+                          value={modelsByProvider[p.id] ?? ""}
+                          onChange={(e) => setModelsByProvider({ ...modelsByProvider, [p.id]: e.target.value })}
+                          placeholder="gpt-4.1-mini"
+                          autoComplete="off"
+                          spellCheck={false}
+                        />
+                      ) : (
+                        <select
+                          id={`model-${p.id}`}
+                          value={modelsByProvider[p.id] ?? p.default_model}
+                          onChange={(e) => setModelsByProvider({ ...modelsByProvider, [p.id]: e.target.value })}
+                          className="input-base"
+                        >
+                          {p.models.map((m) => {
+                            const vision = m.supports_vision ?? p.supports_vision;
+                            return (
+                              <option key={m.id} value={m.id}>
+                                {vision ? "👁 " : ""}{m.label}
+                              </option>
+                            );
+                          })}
+                        </select>
+                      )}
+                      {p.id === "custom" ? (
+                        <p className="text-[10px] text-ink-subtle mt-1 leading-relaxed">
+                          Pricing unknown: custom usage is recorded at $0, so the budget limit cannot account for this provider's spending.
+                        </p>
+                      ) : null}
                       {!p.supports_vision ? (
                         <p className="text-[10px] text-ink-subtle mt-1 font-mono uppercase tracking-ui-wide">
                           image upload disabled on this provider — switch to Anthropic, OpenAI 4.1+, Gemini, or OpenRouter
